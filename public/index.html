@@ -58,21 +58,19 @@
       <input type="file" id="fotoInput" accept="image/*" capture="environment" style="display:none;">
     </div>
     <div class="field">
-      <label>Tipo de movimentação</label>
-      <select id="tipoSelect">
-        <option value="">Selecione...</option>
-        <option value="Nota fiscal de entrada">Nota fiscal de entrada</option>
-        <option value="Nota fiscal de saída">Nota fiscal de saída</option>
-        <option value="Ordem de serviço">Ordem de serviço</option>
-        <option value="Recibo">Recibo</option>
-        <option value="Comprovante de pagamento">Comprovante de pagamento</option>
-        <option value="Guia de remessa">Guia de remessa</option>
-        <option value="Outro">Outro (especificar)</option>
-      </select>
-    </div>
-    <div class="field" id="tipoOutroField" style="display:none;">
-      <label>Especifique o tipo</label>
-      <input type="text" id="tipoOutro" placeholder="Ex: Termo de garantia">
+      <label>O que é esse documento?</label>
+      <input type="text" id="tipoInput" list="tiposSugeridos" placeholder="Ex: Conta de luz, Nota fiscal, Recibo...">
+      <datalist id="tiposSugeridos">
+        <option value="Conta de luz">
+        <option value="Conta de água">
+        <option value="Conta de telefone/internet">
+        <option value="Nota fiscal de entrada">
+        <option value="Nota fiscal de saída">
+        <option value="Ordem de serviço">
+        <option value="Recibo">
+        <option value="Comprovante de pagamento">
+        <option value="Guia de remessa">
+      </datalist>
     </div>
     <div class="field">
       <label>Observação (opcional)</label>

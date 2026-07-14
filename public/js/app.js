@@ -56,6 +56,7 @@ function escapeHtml(s) {
 }
 
 async function carregarEstatisticas(mes) {
+  // Estatísticas consideram o mês selecionado, mas ignoram o filtro de status
   const qs = mes && mes !== 'todos' ? `?mes=${encodeURIComponent(mes)}` : '';
   const todos = await api(qs);
   const completos = todos.filter(d => d.sistema && d.caixa).length;
@@ -162,15 +163,14 @@ document.getElementById('tabs').addEventListener('click', (e) => {
 
 document.getElementById('filtroMes').addEventListener('change', render);
 
+// --- Modal de novo documento ---
 const overlay = document.getElementById('overlay');
 
 function abrirModal() {
   fotoBlob = null;
   document.getElementById('fotoPreview').style.display = 'none';
   document.getElementById('fotoPlaceholder').style.display = 'block';
-  document.getElementById('tipoSelect').value = '';
-  document.getElementById('tipoOutroField').style.display = 'none';
-  document.getElementById('tipoOutro').value = '';
+  document.getElementById('tipoInput').value = '';
   document.getElementById('obsInput').value = '';
   atualizarBotaoSalvar();
   overlay.classList.add('show');
@@ -188,6 +188,7 @@ document.getElementById('fotoArea').addEventListener('click', () => {
   document.getElementById('fotoInput').click();
 });
 
+// Comprime a foto no client (canvas) antes de enviar pro servidor
 document.getElementById('fotoInput').addEventListener('change', (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -216,15 +217,10 @@ document.getElementById('fotoInput').addEventListener('change', (e) => {
   reader.readAsDataURL(file);
 });
 
-document.getElementById('tipoSelect').addEventListener('change', (e) => {
-  document.getElementById('tipoOutroField').style.display = e.target.value === 'Outro' ? 'block' : 'none';
-  atualizarBotaoSalvar();
-});
-document.getElementById('tipoOutro').addEventListener('input', atualizarBotaoSalvar);
+document.getElementById('tipoInput').addEventListener('input', atualizarBotaoSalvar);
 
 function tipoFinal() {
-  const sel = document.getElementById('tipoSelect').value;
-  return sel === 'Outro' ? document.getElementById('tipoOutro').value.trim() : sel;
+  return document.getElementById('tipoInput').value.trim();
 }
 
 function atualizarBotaoSalvar() {
