@@ -1,0 +1,108 @@
+const fs = require('fs');
+const path = require('path');
+const pool = require('../db/pool');
+const { UPLOADS_DIR } = require('../middleware/upload');
+
+function paraJSON(row) {
+  return {
+    id: row.id,
+    tipo: row.tipo,
+    obs: row.obs,
+    foto: `/uploads/${row.foto_arquivo}`,
+    sistema: row.sistema,
+    caixa: row.caixa,
+    criadoEm: row.criado_em
+  };
+}
+
+// GET /api/documentos?mes=2026-07&status=pendentes|completos
+async function listar(req, res) {
+  const { mes, status } = req.query;
+  const condicoes = [];
+  const valores = [];
+
+  if (mes) {
+    valores.push(mes);
+    condicoes.push(`to_char(criado_em, 'YYYY-MM') = $${valores.length}`);
+  }
+  if (status === 'pendentes') {
+    condicoes.push('NOT (sistema AND caixa)');
+  } else if (status === 'completos') {
+    condicoes.push('(sistema AND caixa)');
+  }
+
+  const where = condicoes.length ? `WHERE ${condicoes.join(' AND ')}` : '';
+  const { rows } = await pool.query(
+    `SELECT * FROM documentos ${where} ORDER BY criado_em DESC`,
+    valores
+  );
+  res.json(rows.map(paraJSON));
+}
+
+// GET /api/documentos/meses -> meses distintos com documentos, para popular o filtro
+async function listarMeses(req, res) {
+  const { rows } = await pool.query(
+    `SELECT DISTINCT to_char(criado_em, 'YYYY-MM') AS mes
+     FROM documentos ORDER BY mes DESC`
+  );
+  res.json(rows.map(r => r.mes));
+}
+
+// POST /api/documentos  (multipart/form-data: foto, tipo, obs)
+async function criar(req, res) {
+  if (!req.file) {
+    return res.status(400).json({ erro: 'Envie uma foto do documento no campo "foto".' });
+  }
+  const { tipo, obs } = req.body;
+  if (!tipo || !tipo.trim()) {
+    fs.unlink(req.file.path, () => {});
+    return res.status(400).json({ erro: 'O campo "tipo" é obrigatório.' });
+  }
+
+  const { rows } = await pool.query(
+    `INSERT INTO documentos (tipo, obs, foto_arquivo)
+     VALUES ($1, $2, $3) RETURNING *`,
+    [tipo.trim(), (obs || '').trim() || null, req.file.filename]
+  );
+  res.status(201).json(paraJSON(rows[0]));
+}
+
+// PATCH /api/documentos/:id   body: { campo: "sistema" | "caixa", valor: boolean }
+async function atualizarChecklist(req, res) {
+  const { id } = req.params;
+  const { campo, valor } = req.body;
+
+  if (!['sistema', 'caixa'].includes(campo) || typeof valor !== 'boolean') {
+    return res.status(400).json({ erro: 'Envie { campo: "sistema"|"caixa", valor: boolean }.' });
+  }
+
+  const { rows } = await pool.query(
+    `UPDATE documentos SET ${campo} = $1 WHERE id = $2 RETURNING *`,
+    [valor, id]
+  );
+  if (rows.length === 0) {
+    return res.status(404).json({ erro: 'Documento não encontrado.' });
+  }
+  res.json(paraJSON(rows[0]));
+}
+
+// DELETE /api/documentos/:id
+async function remover(req, res) {
+  const { id } = req.params;
+  const { rows } = await pool.query(
+    'DELETE FROM documentos WHERE id = $1 RETURNING foto_arquivo',
+    [id]
+  );
+  if (rows.length === 0) {
+    return res.status(404).json({ erro: 'Documento não encontrado.' });
+  }
+
+  const caminhoFoto = path.join(UPLOADS_DIR, rows[0].foto_arquivo);
+  fs.unlink(caminhoFoto, (err) => {
+    if (err) console.warn('Não foi possível apagar o arquivo de foto:', err.message);
+  });
+
+  res.status(204).send();
+}
+
+module.exports = { listar, listarMeses, criar, atualizarChecklist, remover };
