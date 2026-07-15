@@ -8,7 +8,7 @@ function paraJSON(row) {
     id: row.id,
     tipo: row.tipo,
     obs: row.obs,
-    foto: `/uploads/${row.foto_arquivo}`,
+    foto: row.foto_arquivo ? `/uploads/${row.foto_arquivo}` : null,
     sistema: row.sistema,
     caixa: row.caixa,
     criadoEm: row.criado_em
@@ -61,19 +61,16 @@ async function listarMeses(req, res) {
 // POST /api/documentos  (multipart/form-data: foto, tipo, obs)
 async function criar(req, res) {
   try {
-    if (!req.file) {
-      return res.status(400).json({ erro: 'Envie uma foto do documento no campo "foto".' });
-    }
     const { tipo, obs } = req.body;
     if (!tipo || !tipo.trim()) {
-      fs.unlink(req.file.path, () => {});
+      if (req.file) fs.unlink(req.file.path, () => {});
       return res.status(400).json({ erro: 'O campo "tipo" é obrigatório.' });
     }
 
     const { rows } = await pool.query(
       `INSERT INTO documentos (tipo, obs, foto_arquivo)
        VALUES ($1, $2, $3) RETURNING *`,
-      [tipo.trim(), (obs || '').trim() || null, req.file.filename]
+      [tipo.trim(), (obs || '').trim() || null, req.file ? req.file.filename : null]
     );
     res.status(201).json(paraJSON(rows[0]));
   } catch (err) {
@@ -119,10 +116,12 @@ async function remover(req, res) {
       return res.status(404).json({ erro: 'Documento não encontrado.' });
     }
 
-    const caminhoFoto = path.join(UPLOADS_DIR, rows[0].foto_arquivo);
-    fs.unlink(caminhoFoto, (err) => {
-      if (err) console.warn('Não foi possível apagar o arquivo de foto:', err.message);
-    });
+    const caminhoFoto = rows[0].foto_arquivo ? path.join(UPLOADS_DIR, rows[0].foto_arquivo) : null;
+    if (caminhoFoto) {
+      fs.unlink(caminhoFoto, (err) => {
+        if (err) console.warn('Não foi possível apagar o arquivo de foto:', err.message);
+      });
+    }
 
     res.status(204).send();
   } catch (err) {

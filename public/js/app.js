@@ -56,7 +56,6 @@ function escapeHtml(s) {
 }
 
 async function carregarEstatisticas(mes) {
-  // Estatísticas consideram o mês selecionado, mas ignoram o filtro de status
   const qs = mes && mes !== 'todos' ? `?mes=${encodeURIComponent(mes)}` : '';
   const todos = await api(qs);
   const completos = todos.filter(d => d.sistema && d.caixa).length;
@@ -99,8 +98,10 @@ async function render() {
     <div class="card ${completo ? 'completo' : 'pendente'}" data-id="${d.id}">
       ${!completo ? '<div class="warn-pill">Pendente</div>' : ''}
       <button class="del-btn" data-action="del" data-id="${d.id}" aria-label="Excluir">&times;</button>
-      <div class="foto-wrap" data-action="ver" data-id="${d.id}">
-        <img src="${d.foto}" alt="${escapeHtml(d.tipo)}">
+      <div class="foto-wrap" data-action="${d.foto ? 'ver' : ''}" data-id="${d.id}">
+        ${d.foto
+          ? `<img src="${d.foto}" alt="${escapeHtml(d.tipo)}">`
+          : `<div class="sem-foto">Sem foto</div>`}
       </div>
       <div class="corpo">
         <p class="tipo">${escapeHtml(d.tipo)}</p>
@@ -224,19 +225,19 @@ function tipoFinal() {
 }
 
 function atualizarBotaoSalvar() {
-  document.getElementById('btnSave').disabled = !(fotoBlob && tipoFinal());
+  document.getElementById('btnSave').disabled = !tipoFinal();
 }
 
 document.getElementById('btnSave').addEventListener('click', async () => {
   const tipo = tipoFinal();
-  if (!fotoBlob || !tipo) return;
+  if (!tipo) return;
 
   const btn = document.getElementById('btnSave');
   btn.disabled = true;
   btn.textContent = 'Salvando...';
 
   const form = new FormData();
-  form.append('foto', fotoBlob, 'documento.jpg');
+  if (fotoBlob) form.append('foto', fotoBlob, 'documento.jpg');
   form.append('tipo', tipo);
   form.append('obs', document.getElementById('obsInput').value.trim());
 
